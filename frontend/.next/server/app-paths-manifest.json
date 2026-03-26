@@ -1,0 +1,10 @@
+{
+  "/fournisseurs/page": "app/fournisseurs/page.js",
+  "/sales/page": "app/sales/page.js",
+  "/dashboard/page": "app/dashboard/page.js",
+  "/apartments/page": "app/apartments/page.js",
+  "/projects/page": "app/projects/page.js",
+  "/clients/page": "app/clients/page.js",
+  "/expenses/page": "app/expenses/page.js",
+  "/users/page": "app/users/page.js"
+}

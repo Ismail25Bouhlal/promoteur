@@ -1,0 +1,1 @@
+ALTER TABLE "expenses" ADD COLUMN "paidAmount" REAL NOT NULL DEFAULT 0;

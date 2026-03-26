@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "projects" ADD COLUMN "projectType" TEXT NOT NULL DEFAULT 'APARTMENTS';

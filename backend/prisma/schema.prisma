@@ -1,0 +1,292 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// NOTE: SQLite does not support enums. We use String fields instead.
+// Valid Role values: SUPER_ADMIN, TENANT_ADMIN, COMMERCIAL, FINANCE
+// Valid SubscriptionPlan values: STARTER, PRO, ENTERPRISE
+// Valid SubscriptionStatus values: ACTIVE, SUSPENDED, CANCELLED
+// Valid ProjectStatus values: PLANNING, IN_PROGRESS, COMPLETED, CANCELLED
+// Valid ApartmentStatus values: AVAILABLE, RESERVED, SOLD
+
+// ─── Tenant ───────────────────────────────────────────────
+
+model Tenant {
+  id                 String   @id @default(uuid())
+  companyName        String
+  ice                String   @unique
+  address            String   @default("")
+  phone              String
+  email              String   @default("")
+  subscriptionPlan   String   @default("STARTER")
+  subscriptionStatus String   @default("ACTIVE")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  users         User[]
+  projects      Project[]
+  apartments    Apartment[]
+  stores        Store[]
+  clients       Client[]
+  sales         Sale[]
+  expenses      Expense[]
+  notifications Notification[]
+  fournisseurs  Fournisseur[]
+
+  @@map("tenants")
+}
+
+// ─── User ─────────────────────────────────────────────────
+
+model User {
+  id           String   @id @default(uuid())
+  tenantId     String?
+  name         String
+  email        String   @unique
+  passwordHash String
+  resetPasswordTokenHash String?
+  resetPasswordExpiresAt DateTime?
+  role         String   @default("COMMERCIAL")
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tenant        Tenant?        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  notifications Notification[]
+  assignments   ProjectAssignment[]
+
+  @@index([tenantId])
+  @@index([resetPasswordTokenHash])
+  @@map("users")
+}
+
+// ─── Project ──────────────────────────────────────────────
+
+model Project {
+  id          String   @id @default(uuid())
+  tenantId    String
+  name        String
+  description String?
+  projectType String   @default("APARTMENTS")
+  status      String   @default("PLANNING")
+  startDate   DateTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  apartments Apartment[]
+  stores     Store[]
+  expenses   Expense[]
+  assignments ProjectAssignment[]
+
+  @@index([tenantId])
+  @@map("projects")
+}
+
+// ─── Store ───────────────────────────────────────────────
+
+model Store {
+  id        String   @id @default(uuid())
+  tenantId  String
+  projectId String
+  number    String
+  storeType String   @default("BUREAU")
+  floor     Int      @default(0)
+  surface   Float
+  price     Float
+  status    String   @default("AVAILABLE")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sale    Sale?
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@map("stores")
+}
+
+// ─── Apartment ────────────────────────────────────────────
+
+model Apartment {
+  id        String   @id @default(uuid())
+  tenantId  String
+  projectId String
+  number    String
+  floor     Int
+  surface   Float
+  price     Float
+  status    String   @default("AVAILABLE")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sale    Sale?
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@map("apartments")
+}
+
+// ─── Client ───────────────────────────────────────────────
+
+model Client {
+  id        String   @id @default(uuid())
+  tenantId  String
+  name      String
+  cin       String
+  phone     String
+  email     String?
+  address   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  sales  Sale[]
+
+  @@index([tenantId])
+  @@map("clients")
+}
+
+// ─── Sale ─────────────────────────────────────────────────
+
+model Sale {
+  id            String   @id @default(uuid())
+  tenantId      String
+  apartmentId   String?  @unique
+  storeId       String?  @unique
+  clientId      String
+  salePrice     Float
+  paidAmount    Float    @default(0)
+  status        String   @default("SOLD")
+  paymentMethod String   @default("CASH")
+  chequeNumber  String?
+  chequeDueDate DateTime?
+  saleDate      DateTime
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  apartment Apartment? @relation(fields: [apartmentId], references: [id], onDelete: Cascade)
+  store     Store?     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  client    Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@map("sales")
+}
+
+// ─── Expense ──────────────────────────────────────────────
+
+model Expense {
+  id            String   @id @default(uuid())
+  tenantId      String
+  projectId     String
+  title         String
+  amount        Float
+  paidAmount    Float    @default(0)
+  category      String
+  paymentMethod String   @default("ESPECE")
+  chequeNumber  String?
+  chequeDueDate DateTime?
+  fournisseurId String?
+  expenseDate   DateTime
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project     Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  fournisseur Fournisseur? @relation(fields: [fournisseurId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([fournisseurId])
+  @@map("expenses")
+}
+
+// ─── Fournisseur ──────────────────────────────────────────
+
+model Fournisseur {
+  id        String   @id @default(uuid())
+  tenantId  String
+  name      String
+  phone     String?
+  email     String?
+  address   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  expenses Expense[]
+
+  @@index([tenantId])
+  @@map("fournisseurs")
+}
+
+// ─── Notification ─────────────────────────────────────────
+// Valid Notification types: SALE_CREATED, CLIENT_ADDED, EXPENSE_ADDED, PROJECT_ASSIGNED, NEW_TENANT_REGISTERED
+
+model Notification {
+  id        String   @id @default(uuid())
+  tenantId  String?
+  userId    String
+  type      String
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  metadata  String?
+  createdAt DateTime @default(now())
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([userId])
+  @@map("notifications")
+}
+
+// ─── ProjectAssignment ────────────────────────────────────
+
+model ProjectAssignment {
+  id        String   @id @default(uuid())
+  projectId String
+  userId    String
+  role      String
+  createdAt DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([projectId])
+  @@index([userId])
+  @@map("project_assignments")
+}
+
+// ─── PendingRegistration ────────────────────────────────
+
+model PendingRegistration {
+  id           String   @id @default(uuid())
+  companyName  String
+  ice          String
+  phone        String
+  name         String
+  email        String
+  passwordHash String
+  codeHash     String
+  attempts     Int      @default(0)
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([email])
+  @@unique([ice])
+  @@index([expiresAt])
+  @@map("pending_registrations")
+}
